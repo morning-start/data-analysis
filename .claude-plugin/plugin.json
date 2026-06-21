@@ -1,0 +1,22 @@
+{
+  "name": "data-analysis",
+  "description": "数据分析技能库 for Claude Code: 数据探索、清洗、分析、可视化和报告生成。含 SessionStart hook 自动注入业务上下文。",
+  "version": "0.4.0",
+  "author": {
+    "name": "morning-start",
+    "email": "morning-start@foxmail.com"
+  },
+  "homepage": "https://github.com/morning-start/data-analysis",
+  "repository": "https://github.com/morning-start/data-analysis",
+  "license": "MIT",
+  "keywords": [
+    "data-analysis",
+    "data-science",
+    "statistics",
+    "visualization",
+    "pandas",
+    "python",
+    "hooks",
+    "business-context"
+  ]
+}

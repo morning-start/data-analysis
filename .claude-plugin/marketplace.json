@@ -1,0 +1,11 @@
+{
+  "name": "data-analysis-marketplace",
+  "description": "Data Analysis Skills Marketplace",
+  "plugins": [
+    {
+      "name": "data-analysis",
+      "description": "Complete data analysis workflow skills",
+      "version": "0.1.0"
+    }
+  ]
+}
