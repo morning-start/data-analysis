@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# SessionStart hook for data-analysis plugin — Codex variant
+# 与标准 session-start 功能相同，但输出格式适配 Codex 的钩子系统
+# Codex 读取 hookSpecificOutput.additionalContext
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PLUGIN_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+PROJECT_ROOT="$(pwd)"
+
+escape_for_json() {
+    local s="$1"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\n'/\\n}"
+    s="${s//$'\r'/\\r}"
+    s="${s//$'\t'/\\t}"
+    printf '%s' "$s"
+}
+
+# ---------------------------------------------------------------------------
+# Context Builder (same logic as session-start)
+# ---------------------------------------------------------------------------
+build_business_context() {
+    local context_parts=""
+
+    local ba_report="${PROJECT_ROOT}/.data-analysis/business-analysis/business-analysis-report.md"
+    if [ -f "$ba_report" ]; then
+        local ba_content
+        ba_content=$(cat "$ba_report" 2>/dev/null || echo "")
+        if [ -n "$ba_content" ]; then
+            context_parts+="<business-context>\n"
+            context_parts+="以下是本项目已完成业务分析后的业务上下文。所有后续分析决策应参考此上下文：\n\n"
+            context_parts+="${ba_content}\n"
+            context_parts+="</business-context>\n"
+        fi
+    fi
+
+    local dd_report="${PROJECT_ROOT}/.data-analysis/data-profiling/data-dictionary.md"
+    if [ -f "$dd_report" ]; then
+        local dd_content
+        dd_content=$(cat "$dd_report" 2>/dev/null || echo "")
+        if [ -n "$dd_content" ]; then
+            context_parts+="<data-dictionary>\n"
+            context_parts+="以下是项目的数据字典和表结构信息：\n\n"
+            context_parts+="${dd_content}\n"
+            context_parts+="</data-dictionary>\n"
+        fi
+    fi
+
+    local completed_steps=""
+    local steps=(
+        ".data-analysis/business-analysis/business-analysis-report.md:1-业务分析"
+        ".data-analysis/data-profiling/data-dictionary.md:2-数据画像"
+        ".data-analysis/exploration/data-exploration-report.md:3-数据探索"
+        ".data-analysis/cleaning/data-cleaning-report.md:4-数据清洗"
+        ".data-analysis/analysis/data-analysis-report.md:5-数据分析"
+        ".data-analysis/visualization/chart-inventory.md:6-数据可视化"
+    )
+
+    for step_entry in "${steps[@]}"; do
+        local file="${PROJECT_ROOT}/${step_entry%%:*}"
+        local step_info="${step_entry##*:}"
+        if [ -f "$file" ]; then
+            [ -n "$completed_steps" ] && completed_steps+=", "
+            completed_steps+="${step_info}"
+        fi
+    done
+
+    if [ -n "$completed_steps" ]; then
+        context_parts+="<analysis-progress>\n当前分析进度：已完成 ${completed_steps}。\n</analysis-progress>\n"
+    fi
+
+    printf '%s' "$context_parts"
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+business_context=$(build_business_context)
+
+if [ -z "$business_context" ]; then
+    exit 0
+fi
+
+session_context="<EXTREMELY_IMPORTANT>\n<business-persistence>\n${business_context}\n</business-persistence>\n</EXTREMELY_IMPORTANT>"
+
+escaped_context=$(escape_for_json "$session_context")
+
+# Codex 格式：hookSpecificOutput.additionalContext
+printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$escaped_context" | cat
+
+exit 0
